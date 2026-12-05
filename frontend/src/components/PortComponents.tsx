@@ -1,0 +1,5 @@
+import {Activity} from 'lucide-react'
+
+export function Status({value}:{value:string}){const s=(value||'unknown').toLowerCase();let c='info';if(['available','delivered','operational','completed','approved'].some(x=>s.includes(x)))c='good';if(['busy','occupied','warning','loading','transit','scheduled','allocated'].some(x=>s.includes(x)))c='warn';if(['maintenance','critical','failed','unavailable','delayed'].some(x=>s.includes(x)))c='bad';return <span className={`status ${c}`}><i/>{value||'Unknown'}</span>}
+export function Heading({eyebrow,title,desc,action}:{eyebrow:string;title:string;desc:string;action?:any}){return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
+export function Metric({label,value,sub,icon:Icon,tone='cyan',trend}:{label:string;value:any;sub:string;icon:any;tone?:string;trend?:string}){return <div className="metric card"><div className="metric-top"><span>{label}</span><span className={`metric-icon ${tone}`}><Icon size={18}/></span></div><div className="metric-value">{value}</div><div className="metric-foot"><span>{sub}</span>{trend&&<b>{trend}</b>}</div></div>}
