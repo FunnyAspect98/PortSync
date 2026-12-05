@@ -1,61 +1,61 @@
 # PortSync — Smart Port Operations Platform
 
-PortSync is a hackathon prototype for a connected port operations workspace. It brings vessel arrivals, berth availability, equipment, drivers, container movement, yard capacity, dispatch, analytics and a 2D digital twin into one frontend.
+A hackathon prototype for connected port operations: vessels, berths, equipment, drivers, containers, yard capacity, dispatch, analytics and a 2D digital twin.
 
-## Team boundaries
+| Folder | Owner | Contents |
+|---|---|---|
+| `frontend/` | Person 1 | React + TypeScript + Vite |
+| `backend/` | Person 2 | Node.js, Express, MySQL (mysql2), Socket.IO, JWT |
+| `intelligence/` | Person 3 | Python FastAPI optimization and prediction (not yet implemented) |
+| `docs/` | shared | [API contracts](docs/api-contracts.md), [database schema](docs/database-schema.md), [integration](docs/integration.md) |
 
-- **Person 1 — Frontend:** React + TypeScript + Vite, responsive UI, interactions, charts, theme, API client, Socket.IO client and SVG digital twin.
-- **Person 2 — Backend:** Express APIs, database, authentication, event history and Socket.IO server.
-- **Person 3 — Intelligence:** resource optimization, prediction and simulation services.
+## Quick start
 
-This ZIP is focused on Person 1's frontend. The existing `backend/` starter is retained as an integration target; its files are not changed by this frontend update. Add Person 3's `intelligence/` implementation separately under their ownership.
-
-## Run the project
-
-### Backend (starter API)
-
-```bash
-cd backend
-npm install
-npm run dev
-```
-
-API default: `http://localhost:5000`.
-
-### Frontend
+**Install first:** [Node.js 20 or newer](https://nodejs.org) and [MySQL 8](https://dev.mysql.com/downloads/installer/) (note the root password you choose, and make sure the MySQL service is running).
 
 ```bash
-cd frontend
-npm install
-npm run dev
+git clone https://github.com/FunnyAspect98/PortSync.git
+cd PortSync
+npm run setup     # installs packages, asks for your MySQL password, creates and fills the database
+npm start         # starts backend and website
 ```
 
-Open the Vite URL, normally `http://localhost:5173`.
+Open <http://localhost:5173> and press **Enter PortSync** (the seeded demo account is pre-filled: `admin@portsync.demo`, password = `SEED_PASSWORD` in `backend/.env`). Press `Ctrl+C` to stop.
 
-Copy `frontend/.env.example` to `frontend/.env` if required and set `VITE_API_URL` to the backend origin, e.g. `http://localhost:5000`.
+| Command | What it does |
+|---|---|
+| `npm start` | Backend on port 5000, website on port 5173 |
+| `npm run db:reset` | Replaces all operational data with fresh sample data |
+| `npm test` | Backend integration tests (creates and drops a `port_sync_test` database) |
 
-The frontend also starts in demo mode using seeded data if API requests are unavailable. Demo sign-in is a prototype-only UI gate; it is not secure authentication.
+### Optimization service
 
-## Frontend capabilities
+Allocation recommendations come from Person 3's Python service at `INTELLIGENCE_URL` (default `http://localhost:8000`). **It is not part of this project yet.** If nothing is listening there, `npm start` also starts a clearly labelled stand-in so the workflow can be tried. The stand-in is not an ML model or optimizer. Run the real service first, or point `INTELLIGENCE_URL` at it, and it is used instead. `npm start -- --no-stub` disables the stand-in; the API then returns "service unavailable" rather than inventing a result.
 
-- Command Center with vessel, dock, fleet, container and port-health KPIs.
-- Ship registration, vessel registry and ship detail view.
-- Dock status, capacity and berth detail inspection.
-- Smart allocation recommendation, score, explanation, alternatives and approval/rejection UI.
-- Fleet, crane and driver registries with fuel and equipment-health indicators.
-- Container lookup, detail view, movement history and lifecycle status control.
-- Warehouse capacity monitoring and yard slot listing.
-- Road/rail dispatch creation UI and dispatch register.
-- Interactive schematic 2D digital twin with selectable dock/crane assets and animated ship/truck movement.
-- What-if scenario interface for supported starter backend scenarios.
-- Analytics, AI insight/alert views and CSV export.
-- Global search (`Ctrl/Cmd + K`), notification panel, profile menu, responsive sidebar and Settings.
-- Light/dark theme toggle in the top bar and Settings; preference persists in browser local storage.
+### Troubleshooting
 
-## Integration notes
+| Message | Fix |
+|---|---|
+| Could not set up the database / Access denied | Start MySQL; correct `DB_PASSWORD` in `backend/.env`; run `npm run setup` again |
+| Port 5000 or 5173 is already in use | Close the earlier PortSync window or the other program using it |
+| An Application Control policy has blocked this file | The computer's Windows security policy blocks the website build tool (Vite/Rollup). Use another computer or ask whoever manages the policy |
+| PowerShell says running scripts is disabled | Use `npm.cmd` instead of `npm`, or run the commands in Command Prompt |
 
-See `docs/api-contracts.md` and `docs/integration.md`. The frontend adapts to the current starter API route names. Person 2 should align the allocation approval identifier, add container status and dispatch write endpoints, and provide Socket.IO events. Person 3 should confirm the allocation and prediction response contracts.
+## Deployment
 
-## Data and demo caveats
+**Docker Compose** (MySQL + API):
 
-All seeded operational records and charts are illustrative, not actual port statistics. The digital twin is a schematic SVG layout, not a geographic or engineering model. The current backend uses in-memory data and does not yet provide persistent database-backed operations or Socket.IO broadcasting. Do not present demo KPIs as verified real-world improvements.
+```bash
+DB_PASSWORD=... JWT_SECRET=... SEED_PASSWORD=... docker compose up --build
+docker compose exec api npm run db:seed
+```
+
+**Render / Railway:** root directory `backend`, build `npm ci --omit=dev`, start `npm start`. Provision MySQL and set `NODE_ENV=production`, `DB_*`, `JWT_SECRET`, `SEED_PASSWORD`, `CLIENT_ORIGIN`, `INTELLIGENCE_URL`, `TZ`. Run `npm run db:seed` once.
+
+**Frontend (Vercel):** root directory `frontend`, set `VITE_API_URL` to the API origin, and add a rewrite of all paths to `/index.html`.
+
+Run one API instance: the simulation clock and Socket.IO broadcasts live in that process.
+
+## Data caveats
+
+All operational records are simulated. The digital twin is a schematic layout. Some frontend charts (port activity, turnaround trend, fuel, emissions) are still illustrative constants, so do not present them as measured results.
