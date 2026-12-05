@@ -1,32 +1,86 @@
-# Frontend integration guide
+# Integration guide
 
-## Ownership
+```
+React frontend ──REST + Socket.IO──> Node/Express backend ──HTTP──> Python FastAPI (Person 3)
+                                              │
+                                              └── MySQL (written only by the backend)
+```
 
-Person 1 owns the React/TypeScript user interface, navigation, responsive layout, user interactions, theme preference, charts, 2D SVG digital-twin presentation and API client. Backend persistence, authentication enforcement, optimization and ML inference remain with Persons 2 and 3.
+## Person 3: Python service contract
 
-## Frontend structure
+Set `INTELLIGENCE_URL` in `backend/.env`. The backend calls:
 
-- `frontend/src/App.tsx` — route selection, application shell, workspace pages and interaction state.
-- `frontend/src/services/api.ts` — REST adapter, seeded-data fallback and Socket.IO event subscription.
-- `frontend/src/services/mockData.ts` — logically consistent demo records for local frontend work.
-- `frontend/src/types/` — shared TypeScript types.
-- `frontend/src/styles.css` — design tokens, responsive layout and light/dark themes.
-- `frontend/src/digital-twin/` — reserved for extracting the SVG twin into a standalone component as the layout stabilizes.
-- `frontend/src/components/`, `pages/`, `layouts/`, `hooks/` — intended boundaries for splitting the current integrated prototype into reusable modules.
+`POST /optimize/resources`, `/predict/ship-delay`, `/predict/maintenance`, `/forecast/demand`, `/simulate/scenario`
 
-## Run locally
+### `POST /optimize/resources`
 
-1. Start the backend from `backend/` with `npm install` and `npm run dev`.
-2. Start the frontend from `frontend/` with `npm install` and `npm run dev`.
-3. Copy `.env.example` to `.env` if the API is not running on `http://localhost:5000`; set `VITE_API_URL` to the API origin, not an origin with `/api` appended.
-4. Open the Vite URL, normally `http://localhost:5173`.
+Request:
 
-The demo sign-in is a frontend-only prototype gate, not production authentication. The selected light/dark theme is persisted in browser local storage.
+```json
+{
+  "ship": { "id": "SHIP-001", "cargo": 55, "priority": "high", "length": 300, "draft": 12.5, "etaAt": "…" },
+  "candidates": {
+    "docks": [{ "id": "D-02", "maxShipLength": 350, "draft": 15, "capacity": 1600, "location": "Central quay" }],
+    "cranes": [{ "id": "CR-10", "health": 88, "capacity": 65, "type": "STS", "operatingHours": 4900 }],
+    "vehicles": [{ "id": "TR-17", "capacity": 40, "fuel": 90, "health": 84, "location": "Yard B" }],
+    "drivers": [{ "id": "DR-22", "dutyHours": 3.6, "qualification": "Heavy vehicle" }],
+    "warehouses": [{ "id": "W-05", "available": 2160, "location": "Rail terminal" }]
+  },
+  "constraints": { "minCraneHealth": 70, "minVehicleHealth": 70, "minVehicleFuel": 40, "maxDutyHours": 10, "warehouseWarningPct": 90 },
+  "window": { "start": "2026-12-05T06:00:00.000Z" },
+  "replacing": null
+}
+```
 
-## Important prototype limitations
+Candidates are already filtered to eligible resources. `replacing` holds the disrupted allocation when re-planning.
 
-- The starter backend currently uses in-memory data and has no Socket.IO server.
-- The current backend does not persist container lifecycle updates or create dispatch records; those endpoints need to be agreed with Person 2.
-- The allocation approval identifier mismatch is documented in `api-contracts.md` and should be corrected by Person 2.
-- Digital twin geometry is schematic and not geographically accurate. Its purpose is to visualize shared operational state, not provide a surveyed port map.
-- Demo trend values are illustrative. Replace them with measured event history before presenting them as actual performance results.
+Response:
+
+```json
+{
+  "dockId": "D-02",
+  "craneIds": ["CR-10"],
+  "vehicleIds": ["TR-17"],
+  "driverIds": ["DR-22"],
+  "warehouseId": "W-05",
+  "score": 91,
+  "estimatedHours": 2.5,
+  "reasons": ["D-02 fits the vessel", "CR-10 is the healthiest eligible crane"],
+  "alternatives": ["D-04"]
+}
+```
+
+- Required: `dockId`, `craneIds`, `vehicleIds`, `driverIds` (one driver per vehicle), and `estimatedHours` or `estimatedCompletion`.
+- Optional: `warehouseId`, `score` (0–100), `reasons`, `alternatives`.
+- The backend rejects any answer that breaks a hard constraint (`502 INVALID_RECOMMENDATION`).
+- For `/simulate/scenario` the request is `{scenario, parameters, state}`; the response is returned to the caller unchanged, as are the three prediction endpoints.
+
+### Development stand-in
+
+Until the Python service exists, `npm run mock:intelligence` (in `backend/`) serves `/optimize/resources` on port 8000. It is **not an optimizer** and labels its answers `DEVELOPMENT STUB`. Do not use it in the final demonstration.
+
+## Person 1: frontend
+
+- `frontend/src/services/api.ts` is the only HTTP and Socket.IO client.
+- Sign-in calls `/api/auth/login`. If the backend is unreachable, the app enters an offline demo with local mock data. While signed in to the backend, failed changes show the server's error and are never simulated locally.
+- Not yet in the UI (APIs exist): allocation completion, marking ships arrived, prediction cards on AI Insights, measured analytics trends (the charts there are still illustrative constants).
+
+## Allocation workflow
+
+1. Frontend calls `POST /api/allocation/optimize`.
+2. Backend loads ships, docks, cranes, vehicles, drivers and warehouses and filters to eligible ones.
+3. Backend sends them to Python.
+4. Python returns assignments.
+5. Backend validates and stores a **proposal**. Nothing is reserved.
+6. Operator approves with `POST /api/allocation/confirm`.
+7. Backend locks the rows, re-validates and reserves everything in one transaction.
+8. Socket events update the dashboard and digital twin.
+
+## Disruption demo
+
+1. Register a ship, optimize, approve.
+2. `POST /api/simulation/events {"type":"crane_breakdown","resourceId":"CR-10"}`.
+3. The allocation becomes `needs_attention` and appears in alerts.
+4. Optimize the same ship again and approve the revised plan.
+5. Mark it arrived (`PATCH /api/ships/:id {"status":"arrived"}`), start the simulation, then complete the allocation.
+6. Dispatch stored containers by road or rail.

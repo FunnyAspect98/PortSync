@@ -1,0 +1,15 @@
+{
+  "name": "portsync",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "node scripts/start.js",
+    "test": "npm --prefix backend test",
+    "db:reset": "npm --prefix backend run db:seed -- --force"
+  }
+}
