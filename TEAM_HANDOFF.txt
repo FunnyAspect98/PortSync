@@ -1,0 +1,93 @@
+PORTSYNC - BACKEND AND DATABASE HANDOFF
+=======================================
+
+1. WHAT WAS BUILT
+-----------------
+- Node.js + Express backend with a MySQL database (port_sync)
+- REST APIs: ships, docks, fleet, containers, warehouses, allocation,
+  dispatch, analytics, alerts and simulation
+- JWT login with admin, operator and viewer roles
+- Live updates using Socket.IO
+- Allocation with operator approval; protection against double booking
+- Seed data: 10 ships, 8 docks, 15 cranes, 40 vehicles, 45 drivers,
+  5 warehouses, 500 containers
+
+
+2. WHAT TO SHARE (as a Git branch and pull request)
+---------------------------------------------------
+Include:
+  backend/                       (without .env and node_modules)
+  scripts/
+  package.json                   (root)
+  docs/
+  README.md
+  docker-compose.yml
+  frontend/src/App.tsx
+  frontend/src/services/api.ts
+
+Do NOT share:
+  backend/.env                   (contains passwords)
+  node_modules/
+  PortSync.pdf, backend.txt, File Structure.txt
+  TEAM_HANDOFF.txt               (optional; send it directly if you prefer)
+
+
+3. WHO SHOULD READ WHAT
+-----------------------
+Frontend developer:
+  docs/api-contracts.md
+  frontend/src/services/api.ts
+  frontend/src/App.tsx
+  Please review the changes made to your two files.
+
+Python / ML developer:
+  docs/integration.md
+  Build the FastAPI service to the request and response format there.
+  Expected endpoints:
+    POST /optimize/resources
+    POST /predict/ship-delay
+    POST /predict/maintenance
+    POST /forecast/demand
+    POST /simulate/scenario
+
+Everyone:
+  README.md
+  docs/database-schema.md
+  backend/src/db/schema.sql
+
+
+4. HOW TO RUN (needs Node.js 20+ and MySQL 8)
+---------------------------------------------
+  npm run setup      (installs, asks for the MySQL password, loads data)
+  npm start          (backend + website; open http://localhost:5173)
+  npm test           (backend tests)
+
+Run these in the project root. If no Python service is running, npm start
+also starts a labelled stand-in. Details are in README.md.
+
+
+5. STATUS
+---------
+Tested:
+- 12 backend integration tests passed on a temporary MySQL server
+- Sign-in, allocation approval, dispatch creation, gate pass, crane
+  breakdown and digital twin were checked in a browser, using the
+  stand-in service and a different bundler (esbuild) instead of Vite
+
+Not yet tested:
+- The real Python service (not available yet)
+- Docker and deployment
+- Vite (blocked on the backend developer's PC by Windows Application
+  Control)
+
+
+6. KNOWN LIMITATIONS
+--------------------
+- mock-intelligence.js is only a stand-in. It is not an ML model or an
+  optimizer. Do not use it in the final demo.
+- Allocation plans one ship per request.
+- A reserved or busy resource cannot be booked for a later time slot.
+- The UI has no button yet for marking a ship arrived or completing an
+  allocation (the APIs exist).
+- Some charts (port activity, turnaround, fuel, emissions) still use
+  fixed illustrative numbers.

@@ -22,3 +22,10 @@ build/
 
 # Local editor files
 .vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+intelligence/models/

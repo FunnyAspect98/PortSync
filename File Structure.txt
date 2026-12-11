@@ -1,0 +1,37 @@
+PortSync/
+│
+├── frontend/                 Person 1
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── layouts/
+│   │   ├── services/
+│   │   ├── hooks/
+│   │   └── digital-twin/
+│   └── package.json
+│
+├── backend/                  Person 2
+│   ├── src/
+│   │   ├── controllers/
+│   │   ├── routes/
+│   │   ├── models/
+│   │   ├── services/
+│   │   ├── sockets/
+│   │   └── middleware/
+│   └── package.json
+│
+├── intelligence/             Person 3
+│   ├── app/
+│   │   ├── optimization/
+│   │   ├── simulation/
+│   │   ├── prediction/
+│   │   └── api/
+│   ├── models/
+│   └── requirements.txt
+│
+├── docs/
+│   ├── database-schema.md
+│   ├── api-contracts.md
+│   └── integration.md
+│
+└── README.md

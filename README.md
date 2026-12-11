@@ -1,12 +1,12 @@
 # PortSync — Smart Port Operations Platform
 
-A hackathon prototype for connected port operations: vessels, berths, equipment, drivers, containers, yard capacity, dispatch, analytics and a 2D digital twin.
+A hackathon prototype for connected port operations: vessels, berths, equipment, drivers, containers, yard capacity, dispatch, smart allocation, AI predictions and analytics.
 
 | Folder | Owner | Contents |
 |---|---|---|
 | `frontend/` | Person 1 | React + TypeScript + Vite |
 | `backend/` | Person 2 | Node.js, Express, MySQL (mysql2), Socket.IO, JWT |
-| `intelligence/` | Person 3 | Python FastAPI optimization and prediction (not yet implemented) |
+| `intelligence/` | Person 3 | Python FastAPI allocation, what-if simulation and ML predictions |
 | `docs/` | shared | [API contracts](docs/api-contracts.md), [database schema](docs/database-schema.md), [integration](docs/integration.md) |
 
 ## Quick start
@@ -30,7 +30,21 @@ Open <http://localhost:5173> and press **Enter PortSync** (the seeded demo accou
 
 ### Optimization service
 
-Allocation recommendations come from Person 3's Python service at `INTELLIGENCE_URL` (default `http://localhost:8000`). **It is not part of this project yet.** If nothing is listening there, `npm start` also starts a clearly labelled stand-in so the workflow can be tried. The stand-in is not an ML model or optimizer. Run the real service first, or point `INTELLIGENCE_URL` at it, and it is used instead. `npm start -- --no-stub` disables the stand-in; the API then returns "service unavailable" rather than inventing a result.
+Allocation and what-if analysis come from Person 3's Python service in `intelligence/` (FastAPI, port 8000 by default, set `INTELLIGENCE_URL` to change it). Start it before `npm start`:
+
+```bash
+cd intelligence
+python -m venv .venv
+.venv\Scripts\activate     # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --port 8000
+python test_engine.py && python test_adapter.py && python test_ml.py && python test_train.py   # optional
+python train.py delay your_delays.csv          # optional: train on real records, see intelligence/README.md
+```
+
+If nothing is listening on that port, `npm start` starts a clearly labelled stand-in so the workflow can still be tried. The stand-in is not an optimizer; `npm start -- --no-stub` disables it, and the API then returns "service unavailable" rather than inventing a result. See [`intelligence/README.md`](intelligence/README.md) for the endpoints and [`docs/integration.md`](docs/integration.md) for the contract.
+
+What the real service is, and is not: allocation is a weighted-scoring heuristic over the eligible resources (not proven optimal), the ML models are trained on synthetic data, and cost, fuel and CO2 figures use assumed constants. `OR-Tools` (joint CP-SAT) is optional; if it cannot load, batch requests fall back to greedy. Do not present these outputs as measured results.
 
 ### Troubleshooting
 
@@ -58,4 +72,4 @@ Run one API instance: the simulation clock and Socket.IO broadcasts live in that
 
 ## Data caveats
 
-All operational records are simulated. The digital twin is a schematic layout. Some frontend charts (port activity, turnaround trend, fuel, emissions) are still illustrative constants, so do not present them as measured results.
+All operational records are simulated. Some frontend charts (port activity, turnaround trend, fuel, emissions) are still illustrative constants, so do not present them as measured results.

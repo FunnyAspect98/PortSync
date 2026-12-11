@@ -8,6 +8,8 @@ React frontend ──REST + Socket.IO──> Node/Express backend ──HTTP─�
 
 ## Person 3: Python service contract
 
+The service in `intelligence/` implements this contract (`intelligence/adapter.py` maps it to the engine's own shapes). Its native `{ship, state}` request format on the same endpoints still works. Backend data has no ship-container sizes or per-trip vehicle capacity, so the adapter assumes `cargo` is a container count and 20 t per container; vehicle capacity is read as tonnes. `/simulate/scenario` accepts `{scenario, parameters, state}` where `scenario` is `crane-breakdown`, `dock-closure`, `multiple-ships`, `reduced-vehicles`, `low-fuel`, `warehouse-90` or `increased-demand`; it runs on the first three approaching ships without a berth. A plan the engine cannot complete returns HTTP 422 with the reasons.
+
 Set `INTELLIGENCE_URL` in `backend/.env`. The backend calls:
 
 `POST /optimize/resources`, `/predict/ship-delay`, `/predict/maintenance`, `/forecast/demand`, `/simulate/scenario`
@@ -74,7 +76,7 @@ Until the Python service exists, `npm run mock:intelligence` (in `backend/`) ser
 5. Backend validates and stores a **proposal**. Nothing is reserved.
 6. Operator approves with `POST /api/allocation/confirm`.
 7. Backend locks the rows, re-validates and reserves everything in one transaction.
-8. Socket events update the dashboard and digital twin.
+8. Socket events update the dashboard.
 
 ## Disruption demo
 

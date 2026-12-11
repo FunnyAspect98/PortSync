@@ -1,0 +1,336 @@
+# PORTSYNC PROJECT ASSIGNMENT
+## ROLE 2: BACKEND, DATABASE & SYSTEM INTEGRATION
+
+### 1. Your responsibility
+
+You are responsible for the central backend of PortSync.
+
+Your job is to manage all operational data, create APIs, maintain the database, validate business operations and connect the frontend with the Python intelligence engine.
+
+You are the central integration point between Person 1 and Person 3.
+
+### 2. Technology stack
+
+- Node.js
+- Express.js
+- MySQL
+- Socket.IO
+- Prisma ORM or mysql2
+- JWT authentication
+- REST APIs
+
+Use a clean modular backend architecture.
+
+### 3. Database design
+
+Create a MySQL database named port_sync.
+
+Create the following tables:
+
+**Ships**
+- id
+- ship_name
+- ship_code
+- eta
+- actual_arrival
+- cargo_quantity
+- priority
+- dimensions
+- status
+- assigned_dock_id
+
+**Docks**
+- id
+- dock_name
+- capacity
+- max_ship_length
+- status
+- location
+- current_ship_id
+
+**Cranes**
+- id
+- crane_name
+- capacity
+- health
+- status
+- current_dock_id
+- operating_hours
+
+**Vehicles**
+- id
+- vehicle_number
+- capacity
+- fuel_level
+- health
+- status
+- current_location
+- maintenance_status
+
+**Drivers**
+- id
+- driver_name
+- availability
+- duty_hours
+- assigned_vehicle_id
+- current_status
+
+**Containers**
+- id
+- container_number
+- ship_id
+- cargo_type
+- priority
+- weight
+- current_location
+- destination
+- status
+- transport_mode
+
+**Warehouses**
+- id
+- warehouse_name
+- total_capacity
+- occupied_capacity
+- location
+- status
+
+**Allocations**
+- id
+- ship_id
+- dock_id
+- crane_ids
+- vehicle_ids
+- driver_ids
+- estimated_completion
+- allocation_status
+- created_at
+
+Store multiple resource assignments using proper relational tables or normalized allocation detail tables rather than relying on comma-separated IDs.
+
+**Dispatch**
+- id
+- container_id
+- transport_mode
+- destination
+- vehicle_id
+- driver_id
+- scheduled_departure
+- status
+
+**Maintenance**
+- id
+- equipment_id
+- equipment_type
+- maintenance_date
+- description
+- status
+
+**Events**
+- id
+- event_type
+- resource_id
+- description
+- timestamp
+
+### 4. Backend modules
+
+**A. Ship Management**
+- Register ships.
+- Update ship information.
+- Track arrivals.
+- Update ship status.
+- Retrieve ship schedules.
+
+**B. Dock Management**
+- Maintain dock status.
+- Check dock availability.
+- Store ship assignments.
+- Prevent incompatible ship-to-dock allocation.
+
+**C. Fleet Management**
+- Register vehicles.
+- Update fuel and health.
+- Track availability.
+- Manage driver assignment.
+- Maintain equipment records.
+
+**D. Container Management**
+- Register containers.
+- Update their location.
+- Maintain lifecycle status.
+- Retrieve movement history.
+
+**E. Warehouse Management**
+- Track total and occupied capacity.
+- Reserve storage space.
+- Prevent capacity overflow.
+- Generate capacity alerts.
+
+**F. Dispatch Management**
+- Create road and rail dispatch records.
+- Assign eligible vehicles and drivers.
+- Update delivery status.
+- Generate gate pass records.
+
+**G. Allocation Integration**
+Connect to Person 3's Python optimization service.
+
+Workflow:
+
+1. Frontend requests an allocation.
+2. Node.js fetches current ships, docks, cranes, trucks and drivers.
+3. Backend sends relevant data to Python FastAPI.
+4. Python returns recommended assignments.
+5. Backend validates the recommendations.
+6. Operator approves the allocation.
+7. Backend reserves resources and saves the allocation.
+8. Frontend receives the update.
+
+Never reserve resources before operator approval.
+
+Use database transactions when confirming allocations to prevent double assignment.
+
+### 5. API endpoints
+
+Create the following endpoints.
+
+Ships:
+- GET /api/ships
+- POST /api/ships
+- GET /api/ships/:id
+- PATCH /api/ships/:id
+
+Docks:
+- GET /api/docks
+- GET /api/docks/:id
+- PATCH /api/docks/:id/status
+
+Fleet:
+- GET /api/fleet
+- POST /api/fleet/vehicles
+- GET /api/fleet/drivers
+- PATCH /api/fleet/vehicles/:id
+
+Containers:
+- GET /api/containers
+- GET /api/containers/:id
+- PATCH /api/containers/:id/status
+
+Warehouse:
+- GET /api/warehouses
+- GET /api/warehouses/:id
+
+Allocation:
+- POST /api/allocation/optimize
+- POST /api/allocation/confirm
+- GET /api/allocation
+- GET /api/allocation/:id
+
+Dispatch:
+- GET /api/dispatch
+- POST /api/dispatch
+- PATCH /api/dispatch/:id/status
+
+Analytics:
+- GET /api/analytics
+- GET /api/alerts
+
+Simulation:
+- POST /api/simulation/events
+- POST /api/simulation/reset
+- GET /api/simulation/state
+
+### 6. Python integration
+
+Person 3 will develop a Python FastAPI service.
+
+Your backend should communicate with it through HTTP requests.
+
+Expected Python endpoints:
+
+- POST /optimize/resources
+- POST /predict/ship-delay
+- POST /predict/maintenance
+- POST /forecast/demand
+- POST /simulate/scenario
+
+Handle service failures gracefully.
+
+If the Python service is unavailable, return a clear error rather than silently inventing an optimized allocation.
+
+### 7. Real-time communication
+
+Use Socket.IO.
+
+Emit events such as:
+
+- ship_arrived
+- dock_allocated
+- crane_status_changed
+- vehicle_location_updated
+- allocation_created
+- container_status_changed
+- warehouse_capacity_warning
+- dispatch_completed
+- maintenance_alert
+
+Person 1 will subscribe to these events and update the dashboard and digital twin.
+
+### 8. Simulation data
+
+Create seed data for:
+
+- 10 ships.
+- 8 docks.
+- 15 cranes.
+- 40 vehicles.
+- 45 drivers.
+- 5 warehouses.
+- 500 containers.
+
+These are prototype quantities.
+
+Generate realistic relationships between the records.
+
+Also build a simulation event mechanism to update resource statuses and operational events.
+
+### 9. Your deliverables
+
+1. Complete Node.js backend.
+2. MySQL database and schema.
+3. Seed data.
+4. REST APIs.
+5. Authentication and authorization.
+6. Socket.IO integration.
+7. Python service integration.
+8. Resource validation.
+9. Allocation confirmation and reservation logic.
+10. Simulation event handling.
+11. API documentation.
+12. Deployment-ready backend.
+
+### 10. Development order
+
+Phase 1: Database schema and backend setup.
+
+Phase 2: Ship, dock, fleet and container APIs.
+
+Phase 3: Warehouse and dispatch APIs.
+
+Phase 4: Integrate Python optimization service.
+
+Phase 5: Socket.IO and simulation events.
+
+Phase 6: Connect frontend and test complete operational workflows.
+
+### 11. Important coordination rules
+
+- Finalize database schema before frontend integration.
+- Share API request and response structures with Person 1.
+- Share resource data requirements with Person 3.
+- Keep the backend as the only service that writes operational records to MySQL.
+- Use validation and database transactions.
+- Never allow duplicate assignments of the same resource in overlapping time slots.
+
+Your objective is to make all PortSync modules communicate through one reliable backend.

@@ -1,5 +1,5 @@
 import { query, withTransaction } from '../db/pool.js'
-import { cranes, docks, findByRef, ships, vehicles, warehouses } from '../models/index.js'
+import { cranes, docks, drivers, findByRef, ships, vehicles, warehouses } from '../models/index.js'
 import { badRequest, conflict } from '../utils/errors.js'
 import { addMinutes, clock } from '../utils/format.js'
 import { seedOperationalData } from '../db/seed.js'
@@ -189,5 +189,5 @@ export async function reset() {
 /** What-if analysis by the Python service on a snapshot. Never writes to the database. */
 export async function runWhatIf(body) {
   const { events, ...snapshot } = await state()
-  return callIntelligence('/simulate/scenario', { scenario: body.scenario, parameters: body.parameters, state: snapshot })
+  return callIntelligence('/simulate/scenario', { scenario: body.scenario, parameters: body.parameters, state: { ...snapshot, drivers: await drivers.list() } })
 }

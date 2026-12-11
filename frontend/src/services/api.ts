@@ -73,6 +73,13 @@ export async function simulationEvent(type:string){return send('post','/api/simu
 export async function simulationControl(body:{action?:'start'|'pause';speed?:number}){return send('post','/api/simulation/control',body,()=>({}))}
 export async function resetSimulation(){return send('post','/api/simulation/reset',{},()=>({}))}
 
+/** ML predictions from the Python AI service, through the backend. There is no offline fallback: a prediction is never invented. */
+export async function predict(kind:'ship-delay'|'maintenance'|'demand',body:any){
+ if(isDemoMode())return {error:'Predictions need the PortSync backend and AI service. Sign in while they are running.'}
+ try{const r=await http.post(`/api/predictions/${kind}`,body,{timeout:30000});online=true;return r.data}
+ catch(e:any){const d=e?.response?.data?.details;const detail=Array.isArray(d)?d.map((x:any)=>x?.msg?`${x.loc?.[x.loc.length-1]??'input'}: ${x.msg}`:String(x)).join('; '):typeof d==='string'?d:'';return {error:message(e)+(detail?`: ${detail}`:'')}}
+}
+
 const LIVE_EVENTS=['ship_arrived','ship_updated','dock_allocated','dock_status_changed','crane_status_changed','vehicle_location_updated','vehicle_status_changed','allocation_created','allocation_updated','container_status_changed','warehouse_capacity_warning','dispatch_created','dispatch_updated','dispatch_completed','maintenance_alert','simulation_event','simulation_reset']
 
 export function connectLive(onEvent:(event:any)=>void){
