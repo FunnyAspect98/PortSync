@@ -1,6 +1,8 @@
+# Full stack:  cp .env.example .env  (fill in secrets)  then  docker compose up -d --build
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
       MYSQL_DATABASE: port_sync
@@ -11,11 +13,18 @@ services:
       interval: 5s
       retries: 30
 
+  intelligence:
+    build: ./intelligence
+    restart: unless-stopped
+
   api:
     build: ./backend
+    restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
+      intelligence:
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 5000
@@ -26,12 +35,22 @@ services:
       DB_NAME: port_sync
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       SEED_PASSWORD: ${SEED_PASSWORD:?set SEED_PASSWORD}
-      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
-      INTELLIGENCE_URL: ${INTELLIGENCE_URL:-http://host.docker.internal:8000}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8080}
+      INTELLIGENCE_URL: http://intelligence:8000
     ports:
       - "5000:5000"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:5000}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
 
 volumes:
   mysql-data:

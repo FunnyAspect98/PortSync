@@ -1,6 +1,6 @@
-fastapi
-uvicorn
-pydantic>=2
-scikit-learn
-numpy
-ortools
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
+pydantic>=2,<3
+scikit-learn>=1.4,<2
+numpy>=1.26,<3
+ortools>=9.9,<10
