@@ -159,7 +159,7 @@ Backend tests create and drop a separate `port_sync_test` database. A GitHub Act
 
 | Part | Host | Configuration |
 |---|---|---|
-| Database | Aiven free MySQL (or any MySQL 8) | set `DB_SSL=true` |
+| Database | TiDB Cloud Starter (free, MySQL-compatible) or any MySQL 8 | set `DB_SSL=true` |
 | API + AI service | [Render](https://render.com) | [`render.yaml`](render.yaml) blueprint |
 | Web app | [Vercel](https://vercel.com) | root directory `frontend`, `VITE_API_URL` set to the API origin |
 

@@ -19,7 +19,7 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: TZ, value: Asia/Kolkata }
       - { key: DB_SSL, value: "true" }
-      - { key: DB_SSL_VERIFY, value: "false" }
+      - { key: DB_SSL_VERIFY, value: "true" }
       - { key: SEED_DEMO_DATA, value: "1" }
       - { key: INTELLIGENCE_TIMEOUT_MS, value: "60000" }  # free services sleep; first call wakes them
       - { key: JWT_SECRET, generateValue: true }
