@@ -30,5 +30,5 @@ services:
       - { key: DB_USER, sync: false }
       - { key: DB_PASSWORD, sync: false }
       - { key: DB_NAME, sync: false }
-      - { key: SEED_PASSWORD, sync: false }
+      - { key: SEED_PASSWORD, value: portsync123 }  # demo login; the website pre-fills it
       - { key: CLIENT_ORIGIN, sync: false }   # your Vercel URL, no trailing slash
