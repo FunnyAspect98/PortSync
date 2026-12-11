@@ -10,7 +10,7 @@ const OPERATIONAL = ['resource_reservations', 'gate_passes', 'dispatches', 'allo
 export async function seedUsers() {
   const hash = await bcrypt.hash(env.seedPassword(), 10)
   for (const [email, name, role] of [['admin@portsync.demo', 'Port Administrator', 'admin'], ['operator@portsync.demo', 'Port Operator', 'operator'], ['viewer@portsync.demo', 'Port Viewer', 'viewer']]) {
-    await query('INSERT IGNORE INTO users (email, name, password_hash, role) VALUES (?,?,?,?)', [email, name, hash, role])
+    await query('INSERT INTO users (email, name, password_hash, role) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)', [email, name, hash, role])
   }
 }
 
