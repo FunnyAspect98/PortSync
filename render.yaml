@@ -1,0 +1,34 @@
+# Render Blueprint (free tier): New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: portsync-intelligence
+    runtime: docker
+    plan: free
+    dockerContext: ./intelligence
+    dockerfilePath: ./intelligence/Dockerfile
+    healthCheckPath: /health
+
+  - type: web
+    name: portsync-api
+    runtime: docker
+    plan: free
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: TZ, value: Asia/Kolkata }
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_VERIFY, value: "false" }
+      - { key: SEED_DEMO_DATA, value: "1" }
+      - { key: INTELLIGENCE_TIMEOUT_MS, value: "60000" }  # free services sleep; first call wakes them
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTELLIGENCE_URL, sync: false }  # https://portsync-intelligence.onrender.com (the URL Render gives that service)
+      # Fill these in the Render dashboard (values from your MySQL provider):
+      - { key: DB_HOST, sync: false }
+      - { key: DB_PORT, sync: false }
+      - { key: DB_USER, sync: false }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: DB_NAME, sync: false }
+      - { key: SEED_PASSWORD, sync: false }
+      - { key: CLIENT_ORIGIN, sync: false }   # your Vercel URL, no trailing slash

@@ -19,6 +19,8 @@ export const env = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'port_sync',
+    // Hosted MySQL (Aiven, etc.) requires TLS. Set DB_SSL=true; managed CAs usually need DB_SSL_VERIFY=false.
+    ...(process.env.DB_SSL === 'true' && { ssl: { rejectUnauthorized: process.env.DB_SSL_VERIFY !== 'false' } }),
   },
   jwtSecret: secret('JWT_SECRET', 'portsync-development-only-secret'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
