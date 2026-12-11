@@ -88,39 +88,53 @@ async function candidatePool(ship, start, end, replacing) {
  */
 async function resolveAssignment(tx, ship, assignment, start, end, held, { lock }) {
   const problems = []
-  const load = async (type, refs) => {
-    const rows = []
-    for (const value of refs) {
-      try {
-        rows.push(await findByRef(type, value, { tx, lock }))
-      } catch (error) {
-        if (error.status !== 404) throw error
-        problems.push(`${type} ${value} does not exist`)
-      }
-    }
-    if (new Set(rows.map(r => r.id)).size !== rows.length) problems.push(`a ${type} is listed more than once`)
-    for (const row of rows) problems.push(...await resourceProblems(tx.q, type, row, ship, start, end, held))
-    return rows
-  }
-  // Fixed lock order (dock, cranes, vehicles, drivers, warehouse) limits deadlocks.
-  const [dock] = await load('dock', [assignment.dockId])
-  const craneRows = await load('crane', assignment.craneIds)
-  const vehicleRows = await load('vehicle', assignment.vehicleIds)
-  const driverRows = await load('driver', assignment.driverIds)
-  if (driverRows.length !== vehicleRows.length) problems.push('each assigned vehicle needs exactly one driver')
-  let warehouse = null
-  if (assignment.warehouseId) {
+  const loadOne = async (type, value) => {
     try {
-      warehouse = await findByRef('warehouse', assignment.warehouseId, { tx, lock })
-      const returning = warehouse.id === held.warehouseId ? held.units : 0
-      const free = warehouse.total_capacity - warehouse.occupied_capacity - warehouse.reserved_capacity + returning
-      if (warehouse.status !== 'operational') problems.push(`${warehouse.warehouse_code} is closed`)
-      else if (free < ship.cargo_quantity) problems.push(`${warehouse.warehouse_code} has only ${free} TEU free for ${ship.cargo_quantity} TEU`)
+      return { row: await findByRef(type, value, { tx, lock }) }
     } catch (error) {
       if (error.status !== 404) throw error
-      problems.push(`warehouse ${assignment.warehouseId} does not exist`)
+      return { missing: `${type} ${value} does not exist` }
     }
   }
+  const load = async (type, refs) => {
+    // Locking must stay sequential (fixed lock order); read-only checks run in parallel to save database round trips.
+    const found = lock ? [] : await Promise.all(refs.map(value => loadOne(type, value)))
+    if (lock) for (const value of refs) found.push(await loadOne(type, value))
+    const rows = found.filter(f => f.row).map(f => f.row)
+    const local = found.filter(f => f.missing).map(f => f.missing)
+    if (new Set(rows.map(r => r.id)).size !== rows.length) local.push(`a ${type} is listed more than once`)
+    const checks = lock ? [] : await Promise.all(rows.map(row => resourceProblems(tx.q, type, row, ship, start, end, held)))
+    if (lock) for (const row of rows) checks.push(await resourceProblems(tx.q, type, row, ship, start, end, held))
+    for (const list of checks) local.push(...list)
+    return { rows, local }
+  }
+  const loadWarehouse = async () => {
+    if (!assignment.warehouseId) return { warehouse: null, local: [] }
+    try {
+      const warehouse = await findByRef('warehouse', assignment.warehouseId, { tx, lock })
+      const returning = warehouse.id === held.warehouseId ? held.units : 0
+      const free = warehouse.total_capacity - warehouse.occupied_capacity - warehouse.reserved_capacity + returning
+      if (warehouse.status !== 'operational') return { warehouse, local: [`${warehouse.warehouse_code} is closed`] }
+      if (free < ship.cargo_quantity) return { warehouse, local: [`${warehouse.warehouse_code} has only ${free} TEU free for ${ship.cargo_quantity} TEU`] }
+      return { warehouse, local: [] }
+    } catch (error) {
+      if (error.status !== 404) throw error
+      return { warehouse: null, local: [`warehouse ${assignment.warehouseId} does not exist`] }
+    }
+  }
+  // Fixed lock order (dock, cranes, vehicles, drivers, warehouse) limits deadlocks.
+  const steps = [() => load('dock', [assignment.dockId]), () => load('crane', assignment.craneIds), () => load('vehicle', assignment.vehicleIds),
+    () => load('driver', assignment.driverIds), loadWarehouse]
+  const results = []
+  if (lock) for (const step of steps) results.push(await step())
+  else results.push(...await Promise.all(steps.map(step => step())))
+  const [dockRes, craneRes, vehicleRes, driverRes, warehouseRes] = results
+  const [dock] = dockRes.rows
+  const craneRows = craneRes.rows, vehicleRows = vehicleRes.rows, driverRows = driverRes.rows
+  problems.push(...dockRes.local, ...craneRes.local, ...vehicleRes.local, ...driverRes.local)
+  if (driverRows.length !== vehicleRows.length) problems.push('each assigned vehicle needs exactly one driver')
+  problems.push(...warehouseRes.local)
+  const warehouse = warehouseRes.warehouse
   return { problems, dock, cranes: craneRows, vehicles: vehicleRows, drivers: driverRows, warehouse }
 }
 
@@ -131,15 +145,18 @@ export async function optimize({ shipId }, user) {
   assertPlannable(ship, current)
   const start = new Date(Math.max(Date.now(), ship.actual_arrival ? 0 : ship.eta.getTime()))
   start.setMilliseconds(0)
-  const candidates = await candidatePool(ship, start, addMinutes(start, PLANNING_HOURS * 60), current)
+  const [candidates, [shipView], replacing] = await Promise.all([
+    candidatePool(ship, start, addMinutes(start, PLANNING_HOURS * 60), current),
+    ships.list({ where: 's.id=?', params: [ship.id] }),
+    current ? allocations.list({ where: 'a.id=?', params: [current.id] }) : [],
+  ])
   const missing = Object.entries(candidates).filter(([, list]) => !list.length).map(([name]) => name)
   if (missing.length) {
     throw new AppError(409, 'NO_FEASIBLE_RESOURCES', `No eligible ${missing.join(', ')} for ${ship.ship_name}. Check availability, compatibility, health, fuel, duty hours and warehouse space.`, { missing })
   }
-  const [shipView] = await ships.list({ where: 's.id=?', params: [ship.id] })
   const answer = await callIntelligence('/optimize/resources', {
     ship: shipView, candidates, constraints: LIMITS, window: { start: start.toISOString() },
-    replacing: current ? (await allocations.list({ where: 'a.id=?', params: [current.id] }))[0] : null,
+    replacing: replacing[0] ?? null,
   })
   const parsed = recommendationSchema.safeParse(answer)
   if (!parsed.success) {
@@ -150,17 +167,19 @@ export async function optimize({ shipId }, user) {
   end.setMilliseconds(0)
   if (end <= start || end - start > MAX_HOURS * 3600000) throw new AppError(502, 'INVALID_RECOMMENDATION', 'The recommended completion time is outside the planning window')
 
+  // Validation takes no locks, so it runs outside the transaction (in parallel); the transaction only writes.
+  const held = { ...await heldBy(current, query), warehouseId: current?.warehouse_id, units: current?.reserved_units }
+  const resolved = await resolveAssignment({ q: query }, ship, plan, start, end, held, { lock: false })
+  if (resolved.problems.length) throw new AppError(502, 'INVALID_RECOMMENDATION', `The recommendation failed validation: ${resolved.problems.join('; ')}`, resolved.problems)
+
   return withTransaction(async tx => {
-    const held = { ...await heldBy(current, tx.q), warehouseId: current?.warehouse_id, units: current?.reserved_units }
-    const resolved = await resolveAssignment(tx, ship, plan, start, end, held, { lock: false })
-    if (resolved.problems.length) throw new AppError(502, 'INVALID_RECOMMENDATION', `The recommendation failed validation: ${resolved.problems.join('; ')}`, resolved.problems)
     const result = await tx.q(`INSERT INTO allocations (allocation_code, ship_id, dock_id, warehouse_id, estimated_start, estimated_completion, score, reasons, alternatives, created_by)
       VALUES (?,?,?,?,?,?,?,?,?,?)`, [tempCode(), ship.id, resolved.dock.id, resolved.warehouse?.id ?? null, start, end, plan.score ?? null, JSON.stringify(plan.reasons), JSON.stringify(plan.alternatives), user?.id ?? null])
     const allocationCode = code('AL', result.insertId, 4)
     await tx.q('UPDATE allocations SET allocation_code=? WHERE id=?', [allocationCode, result.insertId])
-    for (const crane of resolved.cranes) await tx.q('INSERT INTO allocation_cranes VALUES (?,?)', [result.insertId, crane.id])
-    for (const vehicle of resolved.vehicles) await tx.q('INSERT INTO allocation_vehicles VALUES (?,?)', [result.insertId, vehicle.id])
-    for (const driver of resolved.drivers) await tx.q('INSERT INTO allocation_drivers VALUES (?,?)', [result.insertId, driver.id])
+    for (const [table, list] of [['allocation_cranes', resolved.cranes], ['allocation_vehicles', resolved.vehicles], ['allocation_drivers', resolved.drivers]]) {
+      if (list.length) await tx.q(`INSERT INTO ${table} VALUES ?`, [list.map(r => [result.insertId, r.id])])
+    }
     await logEvent(tx, { type: 'allocation_recommended', resourceType: 'allocation', resourceId: allocationCode, description: `${allocationCode} proposed for ${ship.ship_name}, awaiting operator approval` })
     const [view] = await allocations.list({ where: 'a.id=?', params: [result.insertId] }, tx.q)
     return view
