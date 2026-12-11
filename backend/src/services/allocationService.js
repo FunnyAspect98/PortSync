@@ -62,18 +62,19 @@ const VIEWS = { dock: [docks, 'd'], crane: [cranes, 'c'], vehicle: [vehicles, 'v
 async function candidatePool(ship, start, end, replacing) {
   const held = await heldBy(replacing, query)
   const eligible = async type => {
-    const ids = []
-    for (const row of await query(`SELECT * FROM ${RESOURCE[type].table} ORDER BY id`)) {
-      if (!(await resourceProblems(query, type, row, ship, start, end, held)).length) ids.push(row.id)
-    }
+    // Read-only checks run in parallel: each is a database round trip, so doing them one by one is slow on a remote database.
+    const rows = await query(`SELECT * FROM ${RESOURCE[type].table} ORDER BY id`)
+    const problems = await Promise.all(rows.map(row => resourceProblems(query, type, row, ship, start, end, held)))
+    const ids = rows.filter((row, i) => !problems[i].length).map(row => row.id)
     const [view, alias] = VIEWS[type]
     return ids.length ? view.list({ where: `${alias}.id IN (?)`, params: [ids] }) : []
   }
+  const [dockList, craneList, vehicleList, driverList] = await Promise.all(['dock', 'crane', 'vehicle', 'driver'].map(eligible))
   return {
-    docks: await eligible('dock'),
-    cranes: await eligible('crane'),
-    vehicles: await eligible('vehicle'),
-    drivers: await eligible('driver'),
+    docks: dockList,
+    cranes: craneList,
+    vehicles: vehicleList,
+    drivers: driverList,
     warehouses: await warehouses.list({
       where: "status='operational' AND total_capacity-occupied_capacity-reserved_capacity + IF(id=?,?,0) >= ?",
       params: [replacing?.warehouse_id ?? 0, replacing?.reserved_units ?? 0, ship.cargo_quantity],
